@@ -572,7 +572,7 @@
       .card h3 a { color: var(--ios-blue); font-size: 13px; font-weight: 400; text-decoration: none; letter-spacing: 0; text-transform: none; }
       .field { display: grid; gap: 6px; }
       .field label { font-size: 15px; font-weight: 400; }
-      .field input[type="text"], .field input[type="email"], .field input[type="password"], .field select, .field textarea { width: 100%; padding: 10px 12px; border: 0; border-radius: 10px; background: #f2f2f7; color: #000; outline: none; font-size: 15px; color-scheme: light; }
+      .field input[type="text"], .field input[type="email"], .field input[type="password"], .field input[type="number"], .field input[type="date"], .field select, .field textarea { width: 100%; padding: 10px 12px; border: 0; border-radius: 10px; background: #f2f2f7; color: #000; outline: none; font-size: 15px; color-scheme: light; }
       .field textarea { min-height: 90px; resize: vertical; line-height: 1.5; }
       .field textarea.tall { min-height: 180px; }
       .field input:focus, .field select:focus, .field textarea:focus { box-shadow: 0 0 0 2px var(--ios-blue); }
@@ -821,19 +821,19 @@
               <h3>폰</h3>
               <div class="two">
                 <div class="field"><label for="fPass">잠금 비밀번호</label><input id="fPass" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="4~6자리 숫자, 비우면 잠금 없음" autocomplete="off" /></div>
-                <div class="field"><label for="fInitiative">먼저 연락하기</label><select id="fInitiative"><option value="off">안 함</option><option value="slow">드물게 (2~3시간)</option><option value="rare">가끔 (15~40분)</option><option value="often">자주 (3~10분)</option></select></div>
+                <div class="field"><label for="fInitiative">먼저 연락하기</label><select id="fInitiative"><option value="off">안 함</option><option value="daily">하루 한두 번 (8~12시간)</option><option value="vslow">아주 드물게 (4~6시간)</option><option value="slow">드물게 (2~3시간)</option><option value="rare">가끔 (15~40분)</option><option value="often">자주 (3~10분)</option></select></div>
               </div>
               <p class="help">창을 열어둔 채 내가 조용하면 캐릭터가 먼저 톡을 보내요. 오랜만에 접속해도 먼저 인사해요. 한 번 보내면 내가 답할 때까지 기다려요.</p>
               <label class="toggle"><input id="fSound" type="checkbox" /> 알림음</label>
               <label class="toggle"><input id="fNotify" type="checkbox" /> 브라우저 알림 (다른 탭에 있을 때도 알려줌)</label>
               <div class="two"><div class="field"><label for="fCarrier">통신사 표시</label><input id="fCarrier" type="text" maxlength="8" placeholder="SKT" autocomplete="off" /></div>
+              <div class="field"><label for="fAutolock">자동 잠금</label><select id="fAutolock"><option value="0">안 함</option><option value="1">1분</option><option value="5">5분</option><option value="10">10분</option><option value="30">30분</option></select>
+                </div></div>
+              <p class="help">자동 잠금: 아무것도 안 건드리면 잠금 화면으로 돌아가요. 더보기의 "잠금"이나 PC 프레임의 전원 버튼으로 바로 잠글 수도 있어요.</p>
               <div class="two"><div class="field"><label for="fWorldYear">화면 연도</label><input id="fWorldYear" type="number" inputmode="numeric" min="1900" max="9999" autocomplete="off" /></div><div class="field"><label for="fTransit">다음 이주창 (시작일)</label><input id="fTransit" type="date" max="9999-12-31" /></div></div>
               <div class="field"><label for="fTransitDays">이주창 기간 (일)</label><input id="fTransitDays" type="number" inputmode="numeric" min="1" max="60" placeholder="7" autocomplete="off" /></div>
               <p class="help">채팅방 날짜, 잠금 화면, 캘린더, 시계에 보이는 연도만 바뀌어요. 시각과 월·일은 폰과 같아요. 이주창 날짜는 바뀐 연도 기준으로 넣으세요. 이주창이 열리기 전엔 D-day를, 기간 중엔 "OPEN WINDOW"를 보여 주고, 기간이 끝나면 26개월 뒤의 다음 이주창을 세요.</p>
               <label class="toggle"><input id="fTellDate" type="checkbox" /> AI에게도 오늘 날짜와 이주창 D-day 알려 주기</label>
-              <div class="field"><label for="fAutolock">자동 잠금</label><select id="fAutolock"><option value="0">안 함</option><option value="1">1분</option><option value="5">5분</option><option value="10">10분</option><option value="30">30분</option></select>
-                </div></div>
-              <p class="help">자동 잠금: 아무것도 안 건드리면 잠금 화면으로 돌아가요. 더보기의 "잠금"이나 PC 프레임의 전원 버튼으로 바로 잠글 수도 있어요.</p>
               <div class="avatar-row"><div class="avatar" id="formAppIcon" style="border-radius:22%;background-size:cover;background-position:center"></div><div class="btn-row"><label class="btn light" for="appIconFile">앱 아이콘 사진</label><input id="appIconFile" type="file" accept="image/*" hidden /><button class="btn light" id="appIconClear" type="button">기본으로</button></div></div>
               <p class="help">홈 화면에 추가했을 때 보이는 아이콘이에요. 사진을 고르고 저장한 다음에 홈 화면에 추가하세요. 아이폰은 Safari에서 먼저 해야 하고, 이미 추가해 둔 아이콘은 바뀌지 않아요.</p>
               <div class="bannerbox" style="background:#f2f2f7"><b>홈 화면에 설치</b><br>아이폰: 사파리에서 공유 버튼 → "홈 화면에 추가". 그러면 주소창 없이 전체 화면으로 열리고, 진짜 앱처럼 아이콘이 생겨요.<br>안드로이드: 크롬 메뉴 → "앱 설치" 또는 "홈 화면에 추가".<button class="btn ios" id="installBtn" type="button" hidden style="margin-top:8px">지금 설치</button></div>
@@ -926,7 +926,7 @@
         const G_DEFAULT = "gemini-4-hydrogen", G_CUSTOM = "__custom";
         const KEY_SETTINGS = "jeste.v2.settings", KEY_CHAT = "jeste.v2.chat", KEY_API = "jeste.v2.apikey", KEY_GAPI = "jeste.v2.gkey", KEY_WALL = "jeste.v2.wallpaper", KEY_LOCKWALL = "jeste.v2.lockwall", KEY_NOTES = "jeste.v2.notes";
         const ACCENTS = [["gold", "#ffd36e", "#14110a"], ["mint", "#3fc1a0", "#ffffff"], ["blue", "#0a84ff", "#ffffff"], ["pink", "#ff8fb1", "#ffffff"]];
-        const INITIATIVE = { slow: [120, 180], rare: [15, 40], often: [3, 10] }; // minutes of silence before the character texts first
+        const INITIATIVE = { daily: [480, 720], vslow: [240, 360], slow: [120, 180], rare: [15, 40], often: [3, 10] }; // minutes of silence before the character texts first
         const LONG_ABSENCE_H = 3;
         const NIGHT_SKY = (() => {
           let seed = 11; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
@@ -2246,7 +2246,7 @@ ${sel}::before { content: ""; inset: 0; z-index: -1; border-style: solid; border
             chat: { messages: mainChat.messages, stripThinking: !!mainChat.stripThinking, unread: mainChat.unread || 0, awaitingUser: !!mainChat.awaitingUser, clearedAt: mainChat.clearedAt || 0 },
             notes, tomb: sync.tomb, wallLock: await wall(wallLock), wallHome: await wall(wallHome), wallAt: { lock: wallAt("lock"), home: wallAt("home") },
             photos: userPhotos.map((p) => ({ id: p.id, ts: p.ts })),
-            server: { enabled: !!settings.serverInit && !!sync.syncKey && !!apiKey, apiKey: settings.serverInit && sync.syncKey ? apiKey : "", provider: provider(), model: curModel(), effort: settings.effort, system: settings.serverInit ? buildSystem() : "", initiative: settings.initiative === "slow" ? "rare" : settings.initiative, range: INITIATIVE[settings.initiative] || null, quiet: settings.quiet || "1-8", name: settings.name, user: settings.user, tz: -new Date().getTimezoneOffset() },
+            server: { enabled: !!settings.serverInit && !!sync.syncKey && !!apiKey, apiKey: settings.serverInit && sync.syncKey ? apiKey : "", provider: provider(), model: curModel(), effort: settings.effort, system: settings.serverInit ? buildSystem() : "", initiative: ["slow", "vslow", "daily"].includes(settings.initiative) ? "rare" : settings.initiative, range: INITIATIVE[settings.initiative] || null, quiet: settings.quiet || "1-8", name: settings.name, user: settings.user, tz: -new Date().getTimezoneOffset() },
           };
         }
         const fp = (d) => JSON.stringify({ m: ((d.chat && d.chat.messages) || []).map((m) => msgKey(m) + (m.unread ? "!" : "")), n: (d.notes || []).map((x) => x.id + ":" + x.ts), s: d.settingsAt || 0, wl: d.wallLock, wh: d.wallHome, p: (d.photos || []).map((x) => x.id).sort(), c: (d.chat && d.chat.clearedAt) || 0, tn: ((d.tomb && d.tomb.notes) || []).length, tp: ((d.tomb && d.tomb.photos) || []).length, tm: ((d.tomb && d.tomb.msgs) || []).length, k: !!d.apiKey, gk: !!d.gkey, srv: !!(d.server && d.server.enabled) });
