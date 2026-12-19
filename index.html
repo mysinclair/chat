@@ -772,7 +772,8 @@
             </svg>
             <div class="digital" id="digital"></div>
             <div class="digdate" id="digdate"></div>
-            <div class="dday"><div><div class="lab">함께한 지</div><b id="ddayNum">—</b></div><div><div class="lab">기념일</div><input type="date" id="ddayDate" /></div></div>
+            <div class="dday"><div><div class="lab">함께한 지</div><b id="ddayNum">—</b></div><div><div class="lab">기념일</div><input type="date" id="ddayDate" max="9999-12-31" /></div></div>
+            <div class="dday" style="margin-top:10px"><div><div class="lab">이주창까지</div><b id="transitNum">—</b></div><div><div class="lab">다음 이주창</div><input type="date" id="transitDate" max="9999-12-31" /></div></div>
           </div>
         </section>
 
@@ -826,6 +827,9 @@
               <label class="toggle"><input id="fSound" type="checkbox" /> 알림음</label>
               <label class="toggle"><input id="fNotify" type="checkbox" /> 브라우저 알림 (다른 탭에 있을 때도 알려줌)</label>
               <div class="two"><div class="field"><label for="fCarrier">통신사 표시</label><input id="fCarrier" type="text" maxlength="8" placeholder="SKT" autocomplete="off" /></div>
+              <div class="two"><div class="field"><label for="fWorldYear">화면 연도</label><input id="fWorldYear" type="number" inputmode="numeric" min="1900" max="9999" autocomplete="off" /></div><div class="field"><label for="fTransit">다음 이주창</label><input id="fTransit" type="date" max="9999-12-31" /></div></div>
+              <p class="help">채팅방 날짜, 잠금 화면, 캘린더, 시계에 보이는 연도만 바뀌어요. 시각과 월·일은 폰과 같아요. 이주창 날짜는 바뀐 연도 기준으로 넣으세요. 그날이 지나면 26개월 뒤로 알아서 넘어가요.</p>
+              <label class="toggle"><input id="fTellDate" type="checkbox" /> AI에게도 오늘 날짜와 이주창 D-day 알려 주기</label>
               <div class="field"><label for="fAutolock">자동 잠금</label><select id="fAutolock"><option value="0">안 함</option><option value="1">1분</option><option value="5">5분</option><option value="10">10분</option><option value="30">30분</option></select>
                 </div></div>
               <p class="help">자동 잠금: 아무것도 안 건드리면 잠금 화면으로 돌아가요. 더보기의 "잠금"이나 PC 프레임의 전원 버튼으로 바로 잠글 수도 있어요.</p>
@@ -876,7 +880,7 @@
               </div>
               <div class="field"><label>위젯 재질</label><div class="accents" id="themes"></div><p class="help">밝은 유리(슬레이트~그레이) 또는 어두운 유리(차콜·미드나잇). 배경 사진 톤에 맞춰 골라요.</p></div>
               <label class="toggle"><input id="fHomeBlur" type="checkbox" /> 홈 화면 배경 흐리게 (아이콘이 잘 보여요)</label>
-              <label class="toggle"><input id="fLockWidgets" type="checkbox" /> 잠금 화면 위젯 (배터리·날짜·D+·안 읽은 톡)</label>
+              <label class="toggle"><input id="fLockWidgets" type="checkbox" /> 잠금 화면 위젯 (배터리·날짜·D+·이주창·안 읽은 톡)</label>
               <div class="field"><label for="fClockFont">잠금 화면 시계 글꼴</label><select id="fClockFont"><option value="default">기본</option><option value="serif">세리프</option><option value="rounded">라운드</option><option value="mono">모노</option></select></div>
               <div class="field"><label>포인트 색 (버튼)</label><div class="accents" id="accents"></div></div>
             </div>
@@ -1010,13 +1014,29 @@
         const pad = (n) => String(n).padStart(2, "0");
         const fmtTime = (ts) => { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
         const DAYS = ["일", "월", "화", "수", "목", "금", "토"];
-        const fmtDay = (ts) => { const d = new Date(ts); return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${DAYS[d.getDay()]}요일`; };
+        // The phone can show another year (the story's year). Only the year moves; the time, month and day stay the phone's.
+        const yOff = () => Number(settings.yearOffset) || 0;
+        const wd = (ts) => { const d = new Date(ts == null ? Date.now() : ts); if (yOff()) d.setFullYear(d.getFullYear() + yOff()); return d; };
+        const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        const dayNum = (str) => { const [y, m, dd] = String(str).split("-").map(Number); return Math.round(Date.UTC(y, m - 1, dd) / 86400000); };
+        const validDate = (str) => /^\d{4}-\d{2}-\d{2}$/.test(str || "");
+        const daysSince = (str) => dayNum(ymd(wd())) - dayNum(str); // 0 on the day itself
+        // The next transit window on or after today; one that has passed moves on by 26 months.
+        function nextTransit() {
+          if (!validDate(settings.transit)) return null;
+          const today = dayNum(ymd(wd())); let [y, m, dd] = settings.transit.split("-").map(Number); let n = dayNum(settings.transit), guard = 0;
+          while (n < today && guard++ < 200) { const t = new Date(Date.UTC(y, m - 1 + 26, dd)); y = t.getUTCFullYear(); m = t.getUTCMonth() + 1; dd = t.getUTCDate(); n = dayNum(`${y}-${pad(m)}-${pad(dd)}`); }
+          return { y, m, d: dd, left: n - today };
+        }
+        const transitText = (t) => (t.left === 0 ? "D-day" : `D-${t.left}`);
+        const fmtDayW = (d) => `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${DAYS[d.getDay()]}요일`;
+        const fmtDay = (ts) => fmtDayW(wd(ts));
         const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
         const initials = (name) => (name || "?").trim().slice(0, 1) || "?";
         const textOf = (m) => typeof m.content === "string" ? (m.content || (m.imgs && m.imgs.length ? "(사진을 보냄)" : "")) : (m.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
         const splitBubbles = (text) => { const p = text.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean); return p.length ? p : [text.trim()]; };
         const visible = (m) => !m.hidden;
-        const relTime = (ts) => { const m = Math.round((Date.now() - ts) / 60000); if (m < 1) return "지금"; if (m < 60) return `${m}분 전`; if (sameDay(ts, Date.now())) return fmtTime(ts); const d = new Date(ts); return `${d.getMonth() + 1}/${d.getDate()}`; };
+        const relTime = (ts) => { const m = Math.round((Date.now() - ts) / 60000); if (m < 1) return "지금"; if (m < 60) return `${m}분 전`; if (sameDay(ts, Date.now())) return fmtTime(ts); const d = wd(ts); return `${d.getMonth() + 1}/${d.getDate()}`; };
         let toastTimer;
         function toast(msg) { el.toast.textContent = msg; el.toast.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.toast.classList.remove("show"), 2200); }
         function fillAvatar(node, src, name) { const dot = node.querySelector(".dot"); node.innerHTML = ""; if (src) { const img = document.createElement("img"); img.src = src; img.alt = ""; node.appendChild(img); } else if (node.id === "headAvatar") node.innerHTML = '<svg class="sil" viewBox="0 0 64 64"><circle cx="32" cy="24" r="12" fill="#fff"/><path d="M8 62c2-14 12-22 24-22s22 8 24 22z" fill="#fff"/></svg>'; else node.textContent = initials(name); if (dot) node.appendChild(dot); }
@@ -1029,8 +1049,8 @@
         function tickClock() {
           const d = new Date(); const t = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
           el.sbTime.dataset.t = t; el.sbTime.textContent = view === "lock" ? (settings.carrier || "SKT") : t; el.lockTime.textContent = t; el.prevLock.dataset.time = t;
-          el.lockDate.textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 (${DAYS[d.getDay()]})`;
-          document.querySelectorAll("[data-dnum]").forEach((x) => { x.textContent = d.getDate(); }); document.querySelectorAll("[data-dow]").forEach((x) => { x.textContent = DAYS[d.getDay()] + "요일"; }); iconHands();
+          const w = wd(d); el.lockDate.textContent = `${w.getMonth() + 1}월 ${w.getDate()}일 (${DAYS[w.getDay()]})`;
+          document.querySelectorAll("[data-dnum]").forEach((x) => { x.textContent = w.getDate(); }); document.querySelectorAll("[data-dow]").forEach((x) => { x.textContent = DAYS[w.getDay()] + "요일"; }); iconHands();
         }
         if (navigator.getBattery) navigator.getBattery().then((b) => { const set = () => { batteryLevel = b.level; const pc = Math.round(b.level * 100); el.batFill.style.width = pc + "%"; el.batFill.className = b.charging ? "chg" : b.level < 0.2 ? "low" : ""; $("batNum").textContent = pc; renderLockWidgets(); }; set(); b.addEventListener("levelchange", set); b.addEventListener("chargingchange", set); }).catch(() => {});
 
@@ -1057,6 +1077,7 @@
           L.push("- 기억에 있는 과거를 자연스럽게 떠올리되, 억지로 끌어오지 않습니다. 모르는 건 캐릭터답게 되묻습니다.");
           L.push("- 괄호 안의 (시스템 안내: …)는 상황 설명입니다. 그 내용을 따르되 안내문 자체를 언급하거나 인용하지 않습니다.");
           L.push("- 상대가 쓰는 언어로 대답합니다. 기본은 한국어입니다. 마크다운 서식은 쓰지 않습니다.");
+          if (settings.tellDate) { const tr = nextTransit(); L.push("", "[오늘]", `${fmtDay(Date.now())}${tr ? `. 다음 이주창은 ${tr.y}년 ${tr.m}월 ${tr.d}일, ${transitText(tr)}` : ""}.`); }
           return L.join("\n");
         }
 
@@ -1160,7 +1181,7 @@
         const roomTitle = (r) => (r && r.title) || (r && r.id !== "main" ? "채팅방" : settings.name || "캐릭터");
         const lastShown = (c) => c.messages.filter((m) => (m.role === "assistant" || m.role === "user") && visible(m)).at(-1);
         const roomActivity = (r) => { const l = lastShown(roomChat(r.id)); return l ? l.ts : r.at || 0; };
-        const listTime = (ts) => { if (sameDay(ts, Date.now())) return kTime(ts); if (sameDay(ts, Date.now() - 86400000)) return "어제"; const d = new Date(ts); return d.getFullYear() === new Date().getFullYear() ? `${d.getMonth() + 1}월 ${d.getDate()}일` : `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`; };
+        const listTime = (ts) => { if (sameDay(ts, Date.now())) return kTime(ts); if (sameDay(ts, Date.now() - 86400000)) return "어제"; const d = wd(ts); return d.getFullYear() === wd().getFullYear() ? `${d.getMonth() + 1}월 ${d.getDate()}일` : `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`; };
         function selectRoom(id) {
           if (!roomMeta(id)) id = "main";
           const c = roomChat(id); if (c === chat) return;
@@ -1200,7 +1221,7 @@
         }
         function renderHead() { el.headName.textContent = chat === mainChat ? settings.name || "캐릭터" : roomTitle(roomMeta(chat._id)); }
         function renderHome() {
-          fillMyAvatar($("kkMyAv"), settings.userAvatar || ""); $("kkMyName").textContent = settings.user || "나"; $("kkMyMsg").textContent = settings.anniversary ? `${settings.name} ♡ D+${Math.floor((new Date(new Date().toDateString()) - new Date(settings.anniversary + "T00:00:00")) / 86400000) + 1}` : "";
+          fillMyAvatar($("kkMyAv"), settings.userAvatar || ""); $("kkMyName").textContent = settings.user || "나"; $("kkMyMsg").textContent = validDate(settings.anniversary) ? `${settings.name} ♡ D+${daysSince(settings.anniversary) + 1}` : "";
           fillAvatar($("kkFriendAv"), settings.avatar, settings.name); $("kkFriendName").textContent = settings.name || "캐릭터";
           const st = (settings.status || "").trim(); $("kkFriendMsg").hidden = !st; $("kkFriendMsg").textContent = st;
           $("kkFriendSub").textContent = rooms.list.length > 1 ? `채팅방 ${rooms.list.length}개` : "";
@@ -1222,8 +1243,9 @@
           el.lockWidgets.hidden = !settings.lockWidgets; if (!settings.lockWidgets) return;
           const d = new Date(); const items = [];
           if (batteryLevel !== null) items.push({ p: Math.round(batteryLevel * 100), txt: `${Math.round(batteryLevel * 100)}<small>%</small>`, lbl: "배터리" });
-          items.push({ plain: true, txt: `<span class="stack"><small>${DAYS[d.getDay()]}</small>${d.getDate()}</span>`, lbl: `${d.getMonth() + 1}월` });
-          if (settings.anniversary) { const days = Math.floor((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(settings.anniversary + "T00:00:00")) / 86400000) + 1; items.push({ plain: true, txt: `<span class="stack"><small>D+</small>${days}</span>`, lbl: "함께" }); }
+          const w = wd(d); items.push({ plain: true, txt: `<span class="stack"><small>${DAYS[w.getDay()]}</small>${w.getDate()}</span>`, lbl: `${w.getMonth() + 1}월` });
+          if (validDate(settings.anniversary)) { const days = daysSince(settings.anniversary) + 1; items.push({ plain: true, txt: `<span class="stack"><small>D+</small>${days}</span>`, lbl: "함께" }); }
+          const tr = nextTransit(); if (tr) items.push({ plain: true, txt: tr.left === 0 ? "D" : `<span class="stack"><small>D-</small>${tr.left}</span>`, lbl: "이주창" });
           const unread = unreadAll().length;
           items.push({ plain: true, txt: unread ? String(unread) : "·", lbl: settings.name });
           el.lockWidgets.innerHTML = items.map((it) => `<span class="lw"><span class="ring${it.plain ? " plain" : ""}" style="--p:${it.p || 0}%">${it.txt}</span>${it.lbl}</span>`).join("");
@@ -1519,7 +1541,7 @@ ${sel}::before { content: ""; inset: 0; z-index: -1; border-style: solid; border
           e.target.value = "";
         };
         const kTime = (ts) => { const d = new Date(ts), h = d.getHours(); return `${h < 12 ? "오전" : "오후"} ${h % 12 || 12}:${pad(d.getMinutes())}`; };
-        const kDate = (ts) => { const d = new Date(ts); return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${DAYS[d.getDay()]}요일`; };
+        const kDate = (ts) => { const d = wd(ts); return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${DAYS[d.getDay()]}요일`; };
 
         function render() {
           applyAccent(settings.accent); applyChatTheme(settings.chatTheme); applyTheme(settings.theme); applyWalls();
@@ -1565,7 +1587,7 @@ ${sel}::before { content: ""; inset: 0; z-index: -1; border-style: solid; border
           const meta = document.createElement("span"); meta.className = "meta"; if (one) { const o = document.createElement("i"); o.className = "one"; o.textContent = "1"; meta.appendChild(o); } const tm = document.createElement("span"); tm.className = "t"; tm.textContent = kTime(ts); meta.appendChild(tm); row.appendChild(meta);
           col.appendChild(row); wrap.appendChild(col); el.thread.appendChild(wrap); return { wrap, bubble, row };
         }
-        function dayLabel(ts) { const now = Date.now(); if (sameDay(ts, now)) return "오늘"; if (sameDay(ts, now - 86400000)) return "어제"; const d = new Date(ts); return `${d.getFullYear() !== new Date().getFullYear() ? d.getFullYear() + "년 " : ""}${d.getMonth() + 1}월 ${d.getDate()}일 (${DAYS[d.getDay()]})`; }
+        function dayLabel(ts) { const now = Date.now(); if (sameDay(ts, now)) return "오늘"; if (sameDay(ts, now - 86400000)) return "어제"; const d = wd(ts); return `${d.getFullYear() !== wd().getFullYear() ? d.getFullYear() + "년 " : ""}${d.getMonth() + 1}월 ${d.getDate()}일 (${DAYS[d.getDay()]})`; }
         function appendImage(role, id, cont, ts, one) {
           const t = appendBubble(role, "", ts || Date.now(), cont, one); t.bubble.classList.add("pic"); t.bubble.textContent = "";
           const img = document.createElement("img"); img.alt = "보낸 사진"; t.bubble.appendChild(img);
@@ -1837,7 +1859,7 @@ ${sel}::before { content: ""; inset: 0; z-index: -1; border-style: solid; border
           if (!notes.length) { el.noteList.innerHTML = '<div class="emptyapp">메모가 없어요.<br>오른쪽 아래 + 를 눌러 적어 보세요.</div>'; return; }
           notes.slice().sort((a, b) => b.ts - a.ts).forEach((n) => {
             const b = document.createElement("button"); b.type = "button"; b.className = "row" + (n.author === "jeste" ? " jeste" : "");
-            const lines = n.text.split("\n").filter((l) => l.trim()); const d = new Date(n.ts);
+            const lines = n.text.split("\n").filter((l) => l.trim()); const d = wd(n.ts);
             b.innerHTML = `<div class="nt"></div><div class="nd"><b>${d.getMonth() + 1}/${d.getDate()}</b><span></span></div>`;
             if (n.author === "jeste") { const t = document.createElement("span"); t.className = "tag"; t.textContent = settings.name; b.querySelector(".nt").appendChild(t); }
             b.querySelector(".nt").appendChild(document.createTextNode(lines[0] || "새로운 메모")); b.querySelector(".nd span").textContent = lines[1] || "추가 텍스트 없음";
@@ -1877,10 +1899,10 @@ ${sel}::before { content: ""; inset: 0; z-index: -1; border-style: solid; border
         // ---------- calendar app ----------
         let calY, calM, calSel = null;
         function renderCal() {
-          const now = new Date(); if (calY === undefined) { calY = now.getFullYear(); calM = now.getMonth(); }
+          const now = wd(); if (calY === undefined) { calY = now.getFullYear(); calM = now.getMonth(); }
           el.calTitle.textContent = `${calY}년 ${calM + 1}월`; el.calDays.innerHTML = "";
-          const counts = {}; chat.messages.forEach((m) => { if ((m.role === "user" || m.role === "assistant") && visible(m)) { const k = new Date(m.ts).toDateString(); counts[k] = (counts[k] || 0) + 1; } });
-          const first = new Date(calY, calM, 1); const start = new Date(first); start.setDate(1 - first.getDay());
+          const counts = {}; chat.messages.forEach((m) => { if ((m.role === "user" || m.role === "assistant") && visible(m)) { const k = wd(m.ts).toDateString(); counts[k] = (counts[k] || 0) + 1; } });
+          const first = new Date(calY, calM, 1); first.setFullYear(calY); const start = new Date(first); start.setDate(1 - first.getDay());
           for (let i = 0; i < 42; i++) {
             const d = new Date(start); d.setDate(start.getDate() + i); const k = d.toDateString();
             const b = document.createElement("button"); b.type = "button"; b.textContent = d.getDate();
@@ -1889,11 +1911,11 @@ ${sel}::before { content: ""; inset: 0; z-index: -1; border-style: solid; border
             b.onclick = () => { calSel = k; renderCal(); }; el.calDays.appendChild(b);
           }
           const selKey = calSel || now.toDateString(); const sd = new Date(selKey);
-          el.calInfo.innerHTML = `<div>${fmtDay(sd)}</div><span>${counts[selKey] ? `${settings.name}와 주고받은 메시지 ${counts[selKey]}개` : "주고받은 메시지가 없어요"}</span>`;
+          el.calInfo.innerHTML = `<div>${fmtDayW(sd)}</div><span>${counts[selKey] ? `${settings.name}와 주고받은 메시지 ${counts[selKey]}개` : "주고받은 메시지가 없어요"}</span>`;
         }
         $("calPrev").onclick = () => { calM--; if (calM < 0) { calM = 11; calY--; } renderCal(); };
         $("calNext").onclick = () => { calM++; if (calM > 11) { calM = 0; calY++; } renderCal(); };
-        $("calToday").onclick = () => { const n = new Date(); calY = n.getFullYear(); calM = n.getMonth(); calSel = null; renderCal(); };
+        $("calToday").onclick = () => { const n = wd(); calY = n.getFullYear(); calM = n.getMonth(); calSel = null; renderCal(); };
 
         // ---------- clock app ----------
         (function ticks() { const g = $("ticks"); for (let i = 0; i < 60; i++) { const a = (i / 60) * Math.PI * 2; const r1 = i % 5 ? 90 : 84, r2 = 94; const l = document.createElementNS("http://www.w3.org/2000/svg", "line"); l.setAttribute("x1", 100 + Math.sin(a) * r1); l.setAttribute("y1", 100 - Math.cos(a) * r1); l.setAttribute("x2", 100 + Math.sin(a) * r2); l.setAttribute("y2", 100 - Math.cos(a) * r2); if (i % 5 === 0) l.setAttribute("stroke", "#fff"); g.appendChild(l); } })();
@@ -1902,11 +1924,13 @@ ${sel}::before { content: ""; inset: 0; z-index: -1; border-style: solid; border
           const d = new Date(); const s = d.getSeconds() + d.getMilliseconds() / 1000, m = d.getMinutes() + s / 60, h = (d.getHours() % 12) + m / 60;
           $("hH").setAttribute("transform", `rotate(${h * 30} 100 100)`); $("hM").setAttribute("transform", `rotate(${m * 6} 100 100)`); $("hS").setAttribute("transform", `rotate(${s * 6} 100 100)`);
           el.digital.innerHTML = `${pad(d.getHours())}:${pad(d.getMinutes())}<small>${pad(d.getSeconds())}</small>`; el.digdate.textContent = fmtDay(d.getTime());
-          const ann = settings.anniversary; if (ann) { const days = Math.floor((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(ann + "T00:00:00")) / 86400000); el.ddayNum.textContent = days >= 0 ? `D+${days + 1}` : `D${days}`; } else el.ddayNum.textContent = "—";
+          const ann = settings.anniversary; if (validDate(ann)) { const days = daysSince(ann); el.ddayNum.textContent = days >= 0 ? `D+${days + 1}` : `D${days}`; } else el.ddayNum.textContent = "—";
+          const tr = nextTransit(); $("transitNum").textContent = tr ? transitText(tr) : "—";
         }
-        function startClockApp() { el.ddayDate.value = settings.anniversary || ""; clockTick(); clearInterval(clockTimer); clockTimer = setInterval(clockTick, 250); }
+        function startClockApp() { el.ddayDate.value = settings.anniversary || ""; $("transitDate").value = settings.transit || ""; clockTick(); clearInterval(clockTimer); clockTimer = setInterval(clockTick, 250); }
         function stopClockApp() { clearInterval(clockTimer); clockTimer = null; }
         el.ddayDate.onchange = () => { settings.anniversary = el.ddayDate.value; saveSettings(); clockTick(); };
+        $("transitDate").onchange = () => { settings.transit = $("transitDate").value; saveSettings(); clockTick(); renderLockWidgets(); };
 
         // ---------- calculator ----------
         const calc = { cur: "0", prev: null, op: null, fresh: true };
@@ -1931,7 +1955,7 @@ ${sel}::before { content: ""; inset: 0; z-index: -1; border-style: solid; border
           el.fName.value = settings.name; el.fUser.value = settings.user; el.fPersona.value = settings.persona; el.fRelation.value = settings.relation; el.fMemory.value = settings.memory;
           el.fExamples.value = settings.examples; el.fGreeting.value = settings.greeting; el.fStatus.value = settings.status; el.fActions.checked = !!settings.actions;
           formKeys = { ...keys }; formModels = { claude: settings.model, gemini: settings.gmodel || G_DEFAULT }; formProvider = provider(); $("fProvider").value = formProvider; renderProvider(); el.fEffort.value = settings.effort; el.fInitiative.value = settings.initiative; el.fSound.checked = !!settings.sound; el.fNotify.checked = !!settings.notify; el.fPass.value = settings.passcode || ""; el.fAutolock.value = String(settings.autolock ?? 5);
-          pendingAvatar = settings.avatar; pendingMyAvatar = settings.userAvatar || ""; fillMyAvatar($("formMyAvatar"), pendingMyAvatar); pendingAccent = settings.accent; pendingTheme = settings.theme; el.fClockFont.value = settings.clockFont || "default"; $("fHomeBlur").checked = settings.homeBlur !== false; $("fLockWidgets").checked = !!settings.lockWidgets; $("fCarrier").value = settings.carrier || "";
+          pendingAvatar = settings.avatar; pendingMyAvatar = settings.userAvatar || ""; fillMyAvatar($("formMyAvatar"), pendingMyAvatar); pendingAccent = settings.accent; pendingTheme = settings.theme; el.fClockFont.value = settings.clockFont || "default"; $("fHomeBlur").checked = settings.homeBlur !== false; $("fLockWidgets").checked = !!settings.lockWidgets; $("fCarrier").value = settings.carrier || ""; $("fWorldYear").value = new Date().getFullYear() + yOff(); $("fTransit").value = settings.transit || ""; $("fTellDate").checked = !!settings.tellDate;
           $("fFbCfg").value = sync.cfg ? JSON.stringify(sync.cfg) : ""; $("fFbEmail").value = sync.email || ""; $("fbLoginBox").hidden = !!sync.uid; $("fVapid").value = sync.vapid || ""; $("fSyncKey").checked = !!sync.syncKey; $("fServerInit").checked = !!settings.serverInit; $("fQuiet").value = settings.quiet || "1-8"; renderSyncStatus();
           fillAvatar(el.formAvatar, pendingAvatar, settings.name); openAppIcon();renderAccents(); renderThemes(); pendingChatTheme = chatThemeId(settings.chatTheme); customDraft = { ...DEFAULT_SETTINGS.customTheme, ...(settings.customTheme || {}) }; ktDraft = undefined; renderChatThemes(); el.testStatus.textContent = ""; el.testStatus.className = "status";
         }
@@ -1958,7 +1982,7 @@ ${sel}::before { content: ""; inset: 0; z-index: -1; border-style: solid; border
         async function applyForm() {
           const before = buildSystem(), beforeProvider = provider(); stashProvider();
           const pass = el.fPass.value.replace(/\D/g, "").slice(0, 6); if (pass && pass.length < 4) { toast("비밀번호는 4~6자리 숫자예요"); return; }
-          settings = { ...settings, name: el.fName.value.trim() || "캐릭터", user: el.fUser.value.trim(), persona: el.fPersona.value, relation: el.fRelation.value, memory: el.fMemory.value, examples: el.fExamples.value, greeting: el.fGreeting.value.trim(), status: el.fStatus.value.trim() || "온라인", actions: el.fActions.checked, avatar: pendingAvatar, userAvatar: pendingMyAvatar, accent: pendingAccent, provider: formProvider, model: formModels.claude, gmodel: formModels.gemini, effort: el.fEffort.value, initiative: el.fInitiative.value, sound: el.fSound.checked, notify: el.fNotify.checked, passcode: pass, autolock: Number(el.fAutolock.value), theme: pendingTheme, clockFont: el.fClockFont.value, homeBlur: $("fHomeBlur").checked, lockWidgets: $("fLockWidgets").checked, carrier: $("fCarrier").value.trim() || "SKT", serverInit: $("fServerInit").checked, quiet: $("fQuiet").value.trim() || "1-8", chatTheme: pendingChatTheme, customTheme: customTheme() };
+          settings = { ...settings, name: el.fName.value.trim() || "캐릭터", user: el.fUser.value.trim(), persona: el.fPersona.value, relation: el.fRelation.value, memory: el.fMemory.value, examples: el.fExamples.value, greeting: el.fGreeting.value.trim(), status: el.fStatus.value.trim() || "온라인", actions: el.fActions.checked, avatar: pendingAvatar, userAvatar: pendingMyAvatar, accent: pendingAccent, provider: formProvider, model: formModels.claude, gmodel: formModels.gemini, effort: el.fEffort.value, initiative: el.fInitiative.value, sound: el.fSound.checked, notify: el.fNotify.checked, passcode: pass, autolock: Number(el.fAutolock.value), theme: pendingTheme, clockFont: el.fClockFont.value, homeBlur: $("fHomeBlur").checked, lockWidgets: $("fLockWidgets").checked, carrier: $("fCarrier").value.trim() || "SKT", yearOffset: (Math.round(Number($("fWorldYear").value)) || new Date().getFullYear()) - new Date().getFullYear(), transit: validDate($("fTransit").value) ? $("fTransit").value : "", tellDate: $("fTellDate").checked, serverInit: $("fServerInit").checked, quiet: $("fQuiet").value.trim() || "1-8", chatTheme: pendingChatTheme, customTheme: customTheme() };
           if (ktDraft !== undefined) { ktheme = ktDraft; ktDraft = undefined; kvSet("ktheme", ktheme).catch(() => toast("저장 공간이 부족해서 카톡 테마를 이 기기에 남기지 못했어요")); }
           sync.syncKey = $("fSyncKey").checked; sync.vapid = $("fVapid").value.trim(); saveSync(); saveAppIcon();
           ["claude", "gemini"].forEach((p) => { if ((formKeys[p] || "") !== keys[p]) setKey(p, formKeys[p] || ""); }); useKey(); gMode = 0;
@@ -1987,7 +2011,7 @@ ${sel}::before { content: ""; inset: 0; z-index: -1; border-style: solid; border
           img.onerror = () => { URL.revokeObjectURL(url); toast("이미지를 읽을 수 없어요"); }; img.src = url;
         }
         function exportChat() { const name = settings.name || "캐릭터"; const me = settings.user || "나"; const lines = chat.messages.filter((m) => m.role !== "notice" && visible(m)).map((m) => { const d = new Date(m.ts); return `[${m.role === "user" ? me : name}] ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}\n${textOf(m)}\n`; }); download(`${name}-대화-${new Date().toISOString().slice(0, 10)}.txt`, lines.join("\n"), "text/plain"); }
-        const SETTING_KEYS = ["name", "user", "persona", "relation", "memory", "examples", "greeting", "status", "actions", "avatar", "userAvatar", "accent", "initiative", "sound", "anniversary", "theme", "clockFont"];
+        const SETTING_KEYS = ["yearOffset", "transit", "tellDate", "name", "user", "persona", "relation", "memory", "examples", "greeting", "status", "actions", "avatar", "userAvatar", "accent", "initiative", "sound", "anniversary", "theme", "clockFont"];
         function exportSettings() { download(`${settings.name || "character"}-설정.json`, JSON.stringify({ version: 2, settings: pick(settings, SETTING_KEYS) }, null, 2), "application/json"); }
         function importSettings(file) { if (!file) return; const r = new FileReader(); r.onload = () => { try { const j = JSON.parse(r.result); const s = j.settings || j; settings = { ...settings, ...pick(s, SETTING_KEYS) }; if (!ACCENTS.some(([id]) => id === settings.accent)) settings.accent = "gold"; saveSettings(); fillForm(); render(); toast("설정을 불러왔어요"); } catch { toast("설정 파일을 읽을 수 없어요"); } }; r.readAsText(file); }
         function pick(obj, keys) { const o = {}; keys.forEach((k) => { if (k in obj) o[k] = obj[k]; }); return o; }
