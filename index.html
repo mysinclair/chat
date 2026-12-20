@@ -823,7 +823,7 @@
                 <div class="field"><label for="fPass">잠금 비밀번호</label><input id="fPass" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="4~6자리 숫자, 비우면 잠금 없음" autocomplete="off" /></div>
                 <div class="field"><label for="fInitiative">먼저 연락하기</label><select id="fInitiative"><option value="off">안 함</option><option value="daily">하루 한두 번 (8~12시간)</option><option value="vslow">아주 드물게 (4~6시간)</option><option value="slow">드물게 (2~3시간)</option><option value="rare">가끔 (15~40분)</option><option value="often">자주 (3~10분)</option></select></div>
               </div>
-              <p class="help">창을 열어둔 채 내가 조용하면 캐릭터가 먼저 톡을 보내요. 오랜만에 접속해도 먼저 인사해요. 한 번 보내면 내가 답할 때까지 기다려요.</p>
+              <p class="help">창을 열어둔 채 내가 조용하면 캐릭터가 먼저 톡을 보내요. 고른 간격보다 오래 비웠다가 접속하면 먼저 인사해요. 한 번 보내면 내가 답할 때까지 기다리고, 조용한 시간에는 보내지 않아요. "앱이 꺼져 있어도 먼저 톡 보내기"를 켜 두면 이 일은 서버가 맡아요.</p>
               <label class="toggle"><input id="fSound" type="checkbox" /> 알림음</label>
               <label class="toggle"><input id="fNotify" type="checkbox" /> 브라우저 알림 (다른 탭에 있을 때도 알려줌)</label>
               <div class="two"><div class="field"><label for="fCarrier">통신사 표시</label><input id="fCarrier" type="text" maxlength="8" placeholder="SKT" autocomplete="off" /></div>
@@ -1773,6 +1773,14 @@ ${sel}::before { content: ""; inset: 0; z-index: -1; border-style: solid; border
 
         // ---------- initiative ----------
         function lastRealMsg() { for (let i = chat.messages.length - 1; i >= 0; i--) { const m = chat.messages[i]; if (m.role === "user" || m.role === "assistant") return m; } return null; }
+        // Quiet hours ("1-8" = 1 a.m. to 8 a.m., phone time) apply in the app too, not only on the server.
+        function quietNow() {
+          const m = /^\s*(\d{1,2})\s*-\s*(\d{1,2})\s*$/.exec(settings.quiet || "1-8"); if (!m) return false;
+          const a = +m[1] % 24, b = +m[2] % 24, h = new Date().getHours(); if (a === b) return false;
+          return a < b ? h >= a && h < b : h >= a || h < b;
+        }
+        // Minutes of silence before the character may write first, from the chosen setting (never under the long-absence mark).
+        const initiativeFloor = () => Math.max(LONG_ABSENCE_H * 60, (INITIATIVE[settings.initiative] || INITIATIVE.rare)[0]);
         function scheduleIdle() {
           clearTimeout(idleTimer); if (settings.initiative === "off" || !apiKey || chat.awaitingUser || busy) return; if (settings.serverInit && syncOn()) return;
           const [lo, hi] = INITIATIVE[settings.initiative] || INITIATIVE.rare; const wait = (lo + Math.random() * (hi - lo)) * 60000;
@@ -1781,6 +1789,7 @@ ${sel}::before { content: ""; inset: 0; z-index: -1; border-style: solid; border
         }
         async function initiate(kind) {
           if (busy || !apiKey || chat.awaitingUser) return;
+          if (kind !== "poke" && quietNow()) { clearTimeout(idleTimer); idleTimer = setTimeout(scheduleIdle, 15 * 60000); return; }
           const last = lastRealMsg(); const mins = last ? Math.round((Date.now() - last.ts) / 60000) : 0;
           const gap = mins >= 60 * 24 ? `${Math.round(mins / 1440)}일` : mins >= 60 ? `${Math.round(mins / 60)}시간` : `${Math.max(mins, 1)}분`;
           const now = new Date(); const clock = `${now.getHours()}시 ${now.getMinutes()}분`; const user = settings.user || "상대";
@@ -2429,7 +2438,7 @@ ${sel}::before { content: ""; inset: 0; z-index: -1; border-style: solid; border
         window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); window.__installPrompt = e; const b = $("installBtn"); if (b) b.hidden = false; });
         $("installBtn").onclick = async () => { const p = window.__installPrompt; if (!p) return; p.prompt(); await p.userChoice; window.__installPrompt = null; $("installBtn").hidden = true; };
         if (!apiKey) { show("home"); openSheet(true); }
-        else { const last = lastRealMsg(); if (settings.initiative !== "off" && last && !chat.awaitingUser && Date.now() - last.ts > LONG_ABSENCE_H * 3600000) setTimeout(() => initiate("return"), 4000 + Math.random() * 8000); else scheduleIdle(); }
+        else { const last = lastRealMsg(); const serverDoesIt = settings.serverInit && syncOn(); if (!serverDoesIt && settings.initiative !== "off" && last && !chat.awaitingUser && !quietNow() && Date.now() - last.ts > initiativeFloor() * 60000) setTimeout(() => initiate("return"), 4000 + Math.random() * 8000); else scheduleIdle(); }
       })();
     </script>
   </body>
